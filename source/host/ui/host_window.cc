@@ -124,13 +124,17 @@ HostWindow::HostWindow(QWidget* parent)
     UserSettings user_settings;
 
     ui->setupUi(this);
+#if defined(Q_OS_WINDOWS)
+    ui->centralwidget->setStyleSheet(QStringLiteral(
+        "QWidget#centralwidget { background-image: url(:/img/freedom-logo.png); "
+        "background-repeat: no-repeat; background-position: center; }"));
+    setWindowTitle(QStringLiteral("Фридом — интернет друзей"));
+#endif // defined(Q_OS_WINDOWS)
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
 
 #if defined(Q_OS_WINDOWS)
-    if (PortableHost::isActive())
     {
-        // Keep the installed Aspia Host window unchanged; brand the small portable client shown to
-        // the person receiving support.
+        // Apply Freedom branding to the Windows support client regardless of its launch mode.
         setMinimumWidth(390);
         if (width() < 390)
             resize(390, height());
@@ -210,7 +214,6 @@ HostWindow::HostWindow(QWidget* parent)
                 "QLineEdit { border: 1px solid palette(mid); border-radius: 7px; "
                 "padding: 7px 10px; }"));
         }
-    }
 #endif // defined(Q_OS_WINDOWS)
 
 #if defined(Q_OS_MACOS)
@@ -271,7 +274,7 @@ HostWindow::HostWindow(QWidget* parent)
 #if defined(Q_OS_WINDOWS)
     if (PortableHost::isActive())
     {
-        setWindowTitle(tr("Aspia Quick Support"));
+        setWindowTitle(QStringLiteral("Фридом — интернет друзей"));
         setWindowFlag(Qt::WindowStaysOnTopHint);
 
         ui->action_terminal->setChecked(false);
