@@ -23,13 +23,20 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QDesktopServices>
+#include <QFont>
+#include <QFrame>
 #include <QHideEvent>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
 #include <QMenuBar>
 #include <QNetworkInterface>
+#include <QPixmap>
 #include <QProcess>
 #include <QShowEvent>
 #include <QTimer>
 #include <QUrl>
+#include <QVBoxLayout>
 
 #include "base/auto_qpointer.h"
 #include "base/build_config.h"
@@ -118,6 +125,93 @@ HostWindow::HostWindow(QWidget* parent)
 
     ui->setupUi(this);
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
+
+#if defined(Q_OS_WINDOWS)
+    if (PortableHost::isActive())
+    {
+        // Keep the installed Aspia Host window unchanged; brand the small portable client shown to
+        // the person receiving support.
+        setMinimumWidth(390);
+        if (width() < 390)
+            resize(390, height());
+
+        QFrame* brand_header = new QFrame(this);
+        brand_header->setObjectName(QStringLiteral("freedomBrandHeader"));
+        brand_header->setStyleSheet(QStringLiteral(
+            "QFrame#freedomBrandHeader { background: #f0f8e9; border: 1px solid #d6ebc5; "
+            "border-radius: 10px; }"));
+
+        QHBoxLayout* header_layout = new QHBoxLayout(brand_header);
+        header_layout->setContentsMargins(12, 10, 12, 10);
+        header_layout->setSpacing(12);
+
+        QLabel* logo = new QLabel(brand_header);
+        logo->setFixedSize(56, 56);
+        logo->setAlignment(Qt::AlignCenter);
+        logo->setStyleSheet(QStringLiteral("QLabel { background: white; border: 0; border-radius: 8px; }"));
+        logo->setPixmap(QPixmap(QStringLiteral(":/img/freedom-logo.png")).scaled(
+            48, 48, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        header_layout->addWidget(logo);
+
+        QVBoxLayout* brand_text_layout = new QVBoxLayout();
+        brand_text_layout->setContentsMargins(0, 0, 0, 0);
+        brand_text_layout->setSpacing(3);
+
+        QLabel* brand_name = new QLabel(QStringLiteral("Фридом"), brand_header);
+        brand_name->setObjectName(QStringLiteral("freedomBrandName"));
+        QFont brand_font = brand_name->font();
+        brand_font.setFamily(QStringLiteral("Inter"));
+        brand_font.setPointSize(brand_font.pointSize() + 5);
+        brand_font.setBold(true);
+        brand_name->setFont(brand_font);
+        brand_name->setStyleSheet(QStringLiteral("QLabel { color: #17220f; }"));
+        brand_text_layout->addWidget(brand_name);
+
+        QLabel* brand_slogan = new QLabel(QStringLiteral("интернет друзей"), brand_header);
+        brand_slogan->setObjectName(QStringLiteral("freedomBrandSlogan"));
+        QFont slogan_font = brand_slogan->font();
+        slogan_font.setFamily(QStringLiteral("Inter"));
+        slogan_font.setPointSize(slogan_font.pointSize() + 1);
+        brand_slogan->setFont(slogan_font);
+        brand_slogan->setStyleSheet(QStringLiteral("QLabel { color: #45633b; }"));
+        brand_text_layout->addWidget(brand_slogan);
+
+        QLabel* phone_link = new QLabel(
+            QStringLiteral("<a href=\"tel:+78003338813\">+7 (800) 333-88-13</a>"), brand_header);
+        phone_link->setObjectName(QStringLiteral("freedomPhoneLink"));
+        phone_link->setOpenExternalLinks(true);
+        QFont link_font = phone_link->font();
+        link_font.setFamily(QStringLiteral("Inter"));
+        link_font.setPointSize(link_font.pointSize() - 1);
+        phone_link->setFont(link_font);
+        brand_text_layout->addWidget(phone_link);
+
+        QLabel* website_link = new QLabel(
+            QStringLiteral("<a href=\"https://freedom1.ru\">freedom1.ru</a>"), brand_header);
+        website_link->setObjectName(QStringLiteral("freedomWebsiteLink"));
+        website_link->setOpenExternalLinks(true);
+        website_link->setFont(link_font);
+        brand_text_layout->addWidget(website_link);
+
+        header_layout->addLayout(brand_text_layout, 1);
+        ui->verticalLayout_3->insertWidget(0, brand_header);
+
+        ui->label_id->setEnabled(true);
+        ui->label_password->setEnabled(true);
+
+        for (QLineEdit* field : { ui->edit_id, ui->edit_password })
+        {
+            QFont field_font = field->font();
+            field_font.setPointSize(field_font.pointSize() + 4);
+            field_font.setBold(true);
+            field->setFont(field_font);
+            field->setMinimumHeight(42);
+            field->setStyleSheet(QStringLiteral(
+                "QLineEdit { border: 1px solid palette(mid); border-radius: 7px; "
+                "padding: 7px 10px; }"));
+        }
+    }
+#endif // defined(Q_OS_WINDOWS)
 
 #if defined(Q_OS_MACOS)
     // The host GUI is a menu-bar (LSUIElement) agent and has no system menu bar, so render the window
@@ -753,6 +847,44 @@ void HostWindow::onAfterThemeChanged()
 
         set_edit_colors(ui->edit_id, edit_color);
         set_edit_colors(ui->edit_password, edit_color);
+
+#if defined(Q_OS_WINDOWS)
+        if (PortableHost::isActive())
+        {
+            const bool dark_theme = window_palette.color(QPalette::Window).lightness() < 128;
+            const QString header_background = dark_theme ? QStringLiteral("#20291f") : QStringLiteral("#f0f8e9");
+            const QString header_border = dark_theme ? QStringLiteral("#394a33") : QStringLiteral("#d6ebc5");
+            const QString title_color = dark_theme ? QStringLiteral("#f1f7ed") : QStringLiteral("#17220f");
+            const QString secondary_color = dark_theme ? QStringLiteral("#b9c9b0") : QStringLiteral("#45633b");
+            const QString link_color = dark_theme ? QStringLiteral("#9be568") : QStringLiteral("#438a15");
+
+            if (QFrame* header = findChild<QFrame*>(QStringLiteral("freedomBrandHeader")))
+            {
+                header->setStyleSheet(QStringLiteral(
+                    "QFrame#freedomBrandHeader { background: %1; border: 1px solid %2; border-radius: 10px; }")
+                    .arg(header_background, header_border));
+            }
+
+            if (QLabel* title = findChild<QLabel*>(QStringLiteral("freedomBrandName")))
+                title->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(title_color));
+            if (QLabel* slogan = findChild<QLabel*>(QStringLiteral("freedomBrandSlogan")))
+                slogan->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(secondary_color));
+
+            const QString link_style = QStringLiteral(
+                "QLabel { color: %1; } QLabel a { color: %1; text-decoration: none; } "
+                "QLabel a:hover { text-decoration: underline; }").arg(link_color);
+            if (QLabel* phone = findChild<QLabel*>(QStringLiteral("freedomPhoneLink")))
+                phone->setStyleSheet(link_style);
+            if (QLabel* website = findChild<QLabel*>(QStringLiteral("freedomWebsiteLink")))
+                website->setStyleSheet(link_style);
+
+            const QString access_field_style = QStringLiteral(
+                "QLineEdit { border: 1px solid palette(mid); border-radius: 7px; "
+                "background-color: %1; font-size: 20px; padding: 7px 10px; }").arg(edit_color);
+            ui->edit_id->setStyleSheet(access_field_style);
+            ui->edit_password->setStyleSheet(access_field_style);
+        }
+#endif // defined(Q_OS_WINDOWS)
 
         updateStatusBar();
     });
