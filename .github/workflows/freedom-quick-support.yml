@@ -1,0 +1,75 @@
+name: Freedom Quick Support
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/freedom-quick-support.yml'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'source/host/**'
+      - 'source/common/resources/**'
+      - 'source/common/**'
+      - 'vcpkg4aspia/**'
+
+concurrency:
+  group: freedom-quick-support-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VCPKG_INSTALLED_DIR: ${{ github.workspace }}/builds/ci/vcpkg_installed
+  VCPKG_BINARY_SOURCES: 'default,readwrite'
+
+jobs:
+  build:
+    name: Windows x64 Release
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+          toolset: 14.44
+
+      - name: Configure and build Quick Support client
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: C:\\vcpkg\\bincache-x64-windows-static
+          VCPKG_TRIPLET: x64-windows-static
+          VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
+          VCPKG_DOWNLOADS: C:\\vcpkg\\downloads
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DOWNLOADS | Out-Null
+
+          cmake --preset ci
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed" }
+
+          cmake --build --preset ci-release --target aspia_host --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Quick Support build failed" }
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = "${{ github.workspace }}\\builds\\ci\\Release\\aspia_host.exe"
+          if (!(Test-Path $exe)) {
+            Get-ChildItem "${{ github.workspace }}\\builds\\ci" -Recurse -Filter aspia_host.exe | Format-Table FullName
+            throw "aspia_host.exe was not produced at the expected location"
+          }
+          Get-Item $exe | Select-Object FullName, Length, LastWriteTime
+
+      - name: Upload Windows Quick Support executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: Freedom-Quick-Support-Windows-x64
+          path: ${{ github.workspace }}/builds/ci/Release/aspia_host.exe
+          if-no-files-found: error
+          retention-days: 30
