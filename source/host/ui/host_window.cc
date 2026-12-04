@@ -133,7 +133,6 @@ HostWindow::HostWindow(QWidget* parent)
     setWindowFlag(Qt::WindowMaximizeButtonHint, false);
 
 #if defined(Q_OS_WINDOWS)
-    {
         // Apply Freedom branding to the Windows support client regardless of its launch mode.
         setMinimumWidth(390);
         if (width() < 390)
